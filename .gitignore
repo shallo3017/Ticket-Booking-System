@@ -1,0 +1,8 @@
+# Compiled files
+main.exe
+*.o
+
+# Data files (contain user data)
+db.json
+users.json
+trains.json

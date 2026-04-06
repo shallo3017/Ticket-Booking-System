@@ -2,57 +2,115 @@
 #include "entities/vehicle.hpp"
 #include "entities/user.hpp"
 #include "service/bookingService.hpp"
+#include "service/authService.hpp"
+#include "service/trainService.hpp"
+#include "service/ticketService.hpp"    // ADDED
 
 using namespace std;
 
 int main() {
-    string userId;
-    string name;
-    string aadharCard;
+    AuthService authService;
+    TrainService trainService;
+    TicketService ticketService;        // ADDED
+    User loggedInUser;
+    bool isAuthenticated = false;
 
-    cout << "Enter User ID: ";
-    cin >> userId;
-    cout << "Enter Name: ";
-    cin >> name;
-    cout << "Enter Aadhar Card Number: ";
-    cin >> aadharCard;
+    // --- Auth Menu ---
+    while (!isAuthenticated) {
+        cout << "\n=== Ticket Booking System ===" << endl;
+        cout << "1. Signup"                       << endl;
+        cout << "2. Login"                        << endl;
+        cout << "3. Exit"                         << endl;
+        cout << "Enter option: ";
+        int authOption;
+        cin >> authOption;
 
-    cout << "Enter the option: " << endl;
-    cout << "Enter 1 to book the train" << endl;
-    int option;
-    cin >> option;
+        if (authOption == 1) {
+            User newUser;
+            cout << "Enter User ID: ";     cin >> newUser.userId;
+            cout << "Enter Name: ";        cin >> newUser.name;
+            cout << "Enter Aadhar Card: "; cin >> newUser.aadharCard;
+            cout << "Enter Password: ";    cin >> newUser.password;
+            authService.signup(newUser);
 
-    // signup login user using userid --> user.json
-    // fetch train using train name --> train.json
-    // booking --> fetch train using trainId, fetch seats, store user there, booking.json
+        } else if (authOption == 2) {
+            string userId, password;
+            cout << "Enter User ID: ";  cin >> userId;
+            cout << "Enter Password: "; cin >> password;
 
-    switch(option) {
-        case 1: {
-            string trainId, trainName, source, destination;
-            
-            cout << "Enter Train ID: ";
-            cin >> trainId;
-            cout << "Enter Train Name: ";
-            cin >> trainName;
-            cout << "Enter Source Station: ";
-            cin >> source;
-            cout << "Enter Destination Station: ";
-            cin >> destination;
+            loggedInUser = authService.login(userId, password);
+            if (!loggedInUser.userId.empty()) {
+                isAuthenticated = true;
+            }
 
-            User user;
-            user.userId = userId;
-            user.name = name;
-            user.aadharCard = aadharCard;
-            
-            BookingService<Vehicle> bookingService;
-            bookingService.book(trainId, user, trainName, source, destination);
-            
-            cout << "Train booked successfully!" << endl;
-            break;
+        } else if (authOption == 3) {
+            cout << "Goodbye!" << endl;
+            return 0;
+
+        } else {
+            cout << "Invalid option." << endl;
         }
-        default:
-            cout << "Invalid option" << endl;
-            break;
+    }
+
+    // --- Main Menu ---
+    bool running = true;
+    while (running) {
+        cout << "\n=== Welcome, " << loggedInUser.name << " ===" << endl;
+        cout << "1. View Available Trains"                       << endl;
+        cout << "2. Book a Train"                                << endl;
+        cout << "3. My Tickets"                                  << endl; // ADDED
+        cout << "4. Logout"                                      << endl; // CHANGED
+        cout << "Enter option: ";
+        int option;
+        cin >> option;
+
+        switch (option) {
+            case 1: {
+                trainService.printAllTrains();
+                break;
+            }
+            case 2: {
+                trainService.printAllTrains();
+
+                string trainId, trainName, source, destination;
+                cout << "Enter Train ID to book: "; cin >> trainId;
+                cout << "Enter Train Name: ";       cin >> trainName;
+                cout << "Enter Source: ";           cin >> source;
+                cout << "Enter Destination: ";      cin >> destination;
+
+                BookingService<Train> bookingService;
+                bookingService.book(trainId, loggedInUser, trainName, source, destination);
+
+                // Save to db.json
+                Booking booking;
+                booking.bookingId   = ticketService.generateBookingId(loggedInUser.userId, trainId);
+                booking.trainId     = trainId;
+                booking.trainName   = trainName;
+                booking.source      = source;
+                booking.destination = destination;
+                booking.userId      = loggedInUser.userId;
+                booking.userName    = loggedInUser.name;
+                booking.bookedAt    = time(nullptr);
+                ticketService.saveBooking(booking);
+
+                cout << "\nTrain booked successfully!" << endl;
+                cout << "Booking ID: " << booking.bookingId << endl;
+                break;
+            }
+            case 3: {
+                ticketService.printTickets(loggedInUser.userId); // ADDED
+                break;
+            }
+            case 4: {
+                cout << "Logged out. Goodbye, " << loggedInUser.name << "!" << endl;
+                loggedInUser = User{};
+                isAuthenticated = false;
+                running = false;
+                return main();
+            }
+            default:
+                cout << "Invalid option." << endl;
+        }
     }
 
     return 0;

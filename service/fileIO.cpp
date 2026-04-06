@@ -1,173 +1,156 @@
-// This file can be deleted as all implementations are now in the header file
-
 #include "fileIO.hpp"
 
-// Template implementation for Vehicle
+// ─── Helper to read db.json safely ───────────────────────────────────────────
+static json readDb(const string& filename) {
+    json db;
+    ifstream file(filename);
+    if (file.is_open() && file.peek() != ifstream::traits_type::eof()) {
+        file >> db;
+    }
+    file.close();
+
+    // Ensure all keys exist
+    if (!db.contains("vehicles")) db["vehicles"] = json::array();
+    if (!db.contains("bookings")) db["bookings"] = json::array();
+
+    return db;
+}
+
+// ─── Helper to write db.json ──────────────────────────────────────────────────
+static void writeDb(const string& filename, json db) {
+    ofstream outFile(filename);
+    outFile << db.dump(4);
+    outFile.close();
+}
+
+// ─── Vehicle: saveToFile ──────────────────────────────────────────────────────
 template <>
 void FileIO<Vehicle>::saveToFile(Vehicle entity) {
-    json j;
-    ifstream file(filename);
-    
-    if (file.is_open()) {
-        file >> j;
-        file.close();
-    }
-    
-    // Convert seats to a serializable format
+    json db = readDb(filename);
+
     json seatsJson = json::array();
     for (const auto& row : entity.seats) {
         json rowJson = json::array();
         for (const auto& user : row) {
-            json userJson = {
-                {"userId", user.userId},
-                {"name", user.name},
+            rowJson.push_back({
+                {"userId",     user.userId},
+                {"name",       user.name},
                 {"aadharCard", user.aadharCard}
-            };
-            rowJson.push_back(userJson);
+            });
         }
         seatsJson.push_back(rowJson);
     }
-    
-    json entityJson = {
-        {"vehicleId", entity.vehicleId},
-        {"name", entity.name},
-        {"source", entity.source},
+
+    db["vehicles"].push_back({
+        {"vehicleId",   entity.vehicleId},
+        {"name",        entity.name},
+        {"source",      entity.source},
         {"destination", entity.destination},
-        {"time", entity.time},
-        {"seats", seatsJson}
-    };
-    
-    j.push_back(entityJson);
-    
-    ofstream outFile(filename);
-    outFile << j.dump(4);
-    outFile.close();
+        {"time",        entity.time},
+        {"seats",       seatsJson}
+    });
+
+    writeDb(filename, db);
 }
 
+// ─── Vehicle: readFromFile ────────────────────────────────────────────────────
 template <>
 vector<Vehicle> FileIO<Vehicle>::readFromFile() {
     vector<Vehicle> entities;
-    ifstream file(filename);
-    
-    if (!file.is_open()) {
-        return entities;
-    }
-    
-    json j;
-    file >> j;
-    file.close();
-    
-    for (const auto& item : j) {
+    json db = readDb(filename);
+
+    for (const auto& item : db["vehicles"]) {
         Vehicle entity;
-        entity.vehicleId = item["vehicleId"];
-        entity.name = item["name"];
-        entity.source = item["source"];
+        entity.vehicleId   = item["vehicleId"];
+        entity.name        = item["name"];
+        entity.source      = item["source"];
         entity.destination = item["destination"];
-        entity.time = item["time"];
-        
-        // Convert seats back from JSON
+        entity.time        = item["time"];
+
         entity.seats.clear();
         for (const auto& rowJson : item["seats"]) {
             vector<User> row;
             for (const auto& userJson : rowJson) {
                 User user;
-                user.userId = userJson["userId"];
-                user.name = userJson["name"];
+                user.userId     = userJson["userId"];
+                user.name       = userJson["name"];
                 user.aadharCard = userJson["aadharCard"];
                 row.push_back(user);
             }
             entity.seats.push_back(row);
         }
-        
+
         entities.push_back(entity);
     }
-    
+
     return entities;
 }
 
-// Template implementation for Train
+// ─── Train: saveToFile ────────────────────────────────────────────────────────
 template <>
 void FileIO<Train>::saveToFile(Train entity) {
-    json j;
-    ifstream file(filename);
-    
-    if (file.is_open()) {
-        file >> j;
-        file.close();
-    }
-    
-    // Convert seats to a serializable format
+    json db = readDb(filename);
+
     json seatsJson = json::array();
     for (const auto& row : entity.seats) {
         json rowJson = json::array();
         for (const auto& user : row) {
-            json userJson = {
-                {"userId", user.userId},
-                {"name", user.name},
+            rowJson.push_back({
+                {"userId",     user.userId},
+                {"name",       user.name},
                 {"aadharCard", user.aadharCard}
-            };
-            rowJson.push_back(userJson);
+            });
         }
         seatsJson.push_back(rowJson);
     }
-    
-    json entityJson = {
-        {"trainId", entity.trainId},
-        {"name", entity.name},
-        {"source", entity.source},
+
+    db["trains"].push_back({
+        {"trainId",     entity.trainId},
+        {"name",        entity.name},
+        {"source",      entity.source},
         {"destination", entity.destination},
-        {"time", entity.time},
-        {"seats", seatsJson}
-    };
-    
-    j.push_back(entityJson);
-    
-    ofstream outFile(filename);
-    outFile << j.dump(4);
-    outFile.close();
+        {"time",        entity.time},
+        {"seats",       seatsJson}
+    });
+
+    writeDb(filename, db);
 }
 
+// ─── Train: readFromFile ──────────────────────────────────────────────────────
 template <>
 vector<Train> FileIO<Train>::readFromFile() {
     vector<Train> entities;
-    ifstream file(filename);
-    
-    if (!file.is_open()) {
-        return entities;
-    }
-    
-    json j;
-    file >> j;
-    file.close();
-    
-    for (const auto& item : j) {
+    json db = readDb(filename);
+
+    if (!db.contains("trains")) return entities;
+
+    for (const auto& item : db["trains"]) {
         Train entity;
-        entity.trainId = item["trainId"];
-        entity.name = item["name"];
-        entity.source = item["source"];
+        entity.trainId     = item["trainId"];
+        entity.name        = item["name"];
+        entity.source      = item["source"];
         entity.destination = item["destination"];
-        entity.time = item["time"];
-        
-        // Convert seats back from JSON
+        entity.time        = item["time"];
+
         entity.seats.clear();
         for (const auto& rowJson : item["seats"]) {
             vector<User> row;
             for (const auto& userJson : rowJson) {
                 User user;
-                user.userId = userJson["userId"];
-                user.name = userJson["name"];
+                user.userId     = userJson["userId"];
+                user.name       = userJson["name"];
                 user.aadharCard = userJson["aadharCard"];
                 row.push_back(user);
             }
             entity.seats.push_back(row);
         }
-        
+
         entities.push_back(entity);
     }
-    
+
     return entities;
 }
 
-// Explicit template instantiations
+// ─── Explicit instantiations ──────────────────────────────────────────────────
 template class FileIO<Vehicle>;
 template class FileIO<Train>;

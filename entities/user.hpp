@@ -11,5 +11,6 @@ struct User {
     string userId;
     string name;
     string aadharCard;
-    vector<Vehicle*> vehicles; 
+    string password;           // ADD THIS
+    vector<Vehicle*> vehicleIds;
 };
